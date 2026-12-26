@@ -441,6 +441,41 @@ type ExifData = {
   exposureCompensation?: string
 }
 
+// exif-js accepts JPEG input. Wrap a WebP EXIF chunk in a JPEG APP1
+// segment so both formats use the same TIFF tag decoder.
+function readPhotoTags(buffer: ArrayBuffer) {
+  const view = new DataView(buffer)
+  if (view.byteLength < 12) return
+  if (view.getUint32(0) !== 0x52494646 || view.getUint32(8) !== 0x57454250) {
+    return EXIF.readFromBinaryFile(buffer)
+  }
+
+  const end = Math.min(view.byteLength, view.getUint32(4, true) + 8)
+  for (let offset = 12; offset + 8 <= end; ) {
+    const length = view.getUint32(offset + 4, true)
+    const start = offset + 8
+    if (start + length > end) return
+    if (view.getUint32(offset) === 0x45584946 && length >= 8) {
+      const hasPrefix =
+        view.getUint32(start) === 0x45786966 && view.getUint16(start + 4) === 0
+      const tiff = new Uint8Array(
+        buffer,
+        start + (hasPrefix ? 6 : 0),
+        length - (hasPrefix ? 6 : 0),
+      )
+      const segment = new Uint8Array(12 + tiff.length)
+      segment.set([0xff, 0xd8, 0xff, 0xe1, 0, 0, 0x45, 0x78, 0x69, 0x66, 0, 0])
+      new DataView(segment.buffer).setUint16(
+        4,
+        Math.min(65535, tiff.length + 8),
+      )
+      segment.set(tiff, 12)
+      return EXIF.readFromBinaryFile(segment.buffer)
+    }
+    offset = start + length + (length % 2)
+  }
+}
+
 const OptimizedImage = memo(
   ({
     ref,
@@ -481,94 +516,103 @@ const OptimizedImage = memo(
       placeholderImageRef.current.src = $renderImage.src
     }, [src])
 
-    // Extract EXIF data from image
     useEffect(() => {
-      const extractExif = async () => {
-        // Create a new image element to load the image and extract EXIF
-        const img = new window.Image()
-        img.src = src!
+      setExifData(null)
+      const image = placeholderImageRef.current
+      const group = image?.closest('figure')
+      if (!src || isGif || !group) return
+      const controller = new AbortController()
+      const loadTags = async () => {
+        try {
+          const response = await fetch(src, { signal: controller.signal })
+          if (!response.ok) return
+          const tags = readPhotoTags(await response.arrayBuffer())
+          if (!tags || controller.signal.aborted) return
+          const exposureTime = tags.ExposureTime
+          const exifData: ExifData = {
+            dateTime: tags.DateTimeOriginal || tags.DateTime,
+            aperture: tags.FNumber
+              ? `f/${tags.FNumber.numerator / tags.FNumber.denominator}`
+              : undefined,
+            iso: tags.ISOSpeedRatings,
+            exposureTime:
+              exposureTime?.numerator && exposureTime?.denominator
+                ? `${exposureTime.numerator}/${exposureTime.denominator}`
+                : undefined,
 
-        img.onload = () => {
-          try {
-            EXIF.getData(img as any, function (this: any) {
-              const exposureTime = EXIF.getTag(this, 'ExposureTime')
+            // Add focal length extraction
+            focalLength: (() => {
+              const focalLength = tags.FocalLength
+              if (focalLength?.numerator && focalLength?.denominator) {
+                return `${Math.round(focalLength.numerator / focalLength.denominator)}mm`
+              }
+              return
+            })(),
 
-              const exifData: ExifData = {
-                dateTime: EXIF.getTag(this, 'DateTime'),
-                aperture: EXIF.getTag(this, 'FNumber')
-                  ? `f/${EXIF.getTag(this, 'FNumber').numerator / EXIF.getTag(this, 'FNumber').denominator}`
-                  : undefined,
-                iso: EXIF.getTag(this, 'ISOSpeedRatings'),
-                exposureTime:
-                  exposureTime?.numerator && exposureTime?.denominator
-                    ? `${exposureTime.numerator}/${exposureTime.denominator}`
-                    : undefined,
-
-                // Add focal length extraction
-                focalLength: (() => {
-                  const focalLength = EXIF.getTag(this, 'FocalLength')
-                  if (focalLength?.numerator && focalLength?.denominator) {
-                    return `${Math.round(focalLength.numerator / focalLength.denominator)}mm`
-                  }
-                  return
-                })(),
-
-                // Add 35mm equivalent focal length extraction
-                equivalent35mmFocalLength: (() => {
-                  // Try to get FocalLengthIn35mmFilm tag first (most accurate)
-                  const focalLength35mm = EXIF.getTag(
-                    this,
-                    'FocalLengthIn35mmFilm',
-                  )
-                  if (focalLength35mm) {
-                    return `${focalLength35mm}mm (等效)`
-                  }
-
-                  return
-                })(),
-
-                // Add exposure compensation extraction
-                exposureCompensation: (() => {
-                  const exposureComp = EXIF.getTag(this, 'ExposureBias')
-
-                  if (typeof exposureComp === 'number' && exposureComp !== 0) {
-                    return exposureComp.toString()
-                  }
-                })(),
-
-                device: (() => {
-                  const make = EXIF.getTag(this, 'Make')
-                  const model = EXIF.getTag(this, 'Model')
-                  if (make && model) {
-                    return `${make} ${model}`
-                  } else if (make) {
-                    return make
-                  } else if (model) {
-                    return model
-                  }
-                  return
-                })(),
+            // Add 35mm equivalent focal length extraction
+            equivalent35mmFocalLength: (() => {
+              // Try to get FocalLengthIn35mmFilm tag first (most accurate)
+              const focalLength35mm = tags.FocalLengthIn35mmFilm
+              if (focalLength35mm) {
+                return `${focalLength35mm}mm (等效)`
               }
 
-              // Only set exif data if at least one field is available
-              if (
-                exifData.dateTime ||
-                exifData.aperture ||
-                exifData.device ||
-                exifData.focalLength ||
-                exifData.equivalent35mmFocalLength ||
-                exifData.exposureCompensation
-              ) {
-                setExifData(exifData)
+              return
+            })(),
+
+            // Add exposure compensation extraction
+            exposureCompensation: (() => {
+              const exposureComp = tags.ExposureBias
+
+              if (typeof exposureComp === 'number' && exposureComp !== 0) {
+                return exposureComp.toString()
               }
-            })
-          } catch (error) {
-            console.error('Failed to extract EXIF data:', error)
+            })(),
+
+            device: (() => {
+              const make = tags.Make
+              const model = tags.Model
+              if (make && model) {
+                return `${make} ${model}`
+              } else if (make) {
+                return make
+              } else if (model) {
+                return model
+              }
+              return
+            })(),
           }
+
+          // Only set exif data if at least one field is available
+          if (
+            exifData.dateTime ||
+            exifData.iso ||
+            exifData.exposureTime ||
+            exifData.aperture ||
+            exifData.device ||
+            exifData.focalLength ||
+            exifData.equivalent35mmFocalLength ||
+            exifData.exposureCompensation
+          ) {
+            setExifData(exifData)
+          }
+        } catch {
+          // Images without accessible metadata still render normally.
         }
       }
-
-      extractExif()
+      const requestTags = () => {
+        group.removeEventListener('pointerenter', requestTags)
+        group.removeEventListener('focusin', requestTags)
+        void loadTags()
+      }
+      group.addEventListener('pointerenter', requestTags)
+      group.addEventListener('focusin', requestTags)
+      if (group.matches(':hover')) requestTags()
+      return () => {
+        controller.abort()
+        group.removeEventListener('pointerenter', requestTags)
+        group.removeEventListener('focusin', requestTags)
+      }
     }, [src, isGif])
 
     return (
