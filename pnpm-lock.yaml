@@ -32,6 +32,9 @@ importers:
       '@floating-ui/react-dom':
         specifier: 2.1.4
         version: 2.1.4(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@fontsource-variable/noto-serif-sc':
+        specifier: 6.0.0
+        version: 6.0.0
       '@mx-space/api-client':
         specifier: 1.17.0
         version: 1.17.0
@@ -1143,6 +1146,9 @@ packages:
 
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
+
+  '@fontsource-variable/noto-serif-sc@6.0.0':
+    resolution: {integrity: sha512-ETxETM+Xou14fzeartXyQHnrS01t0NimzlacqS2puZuVp7Oav4kK8Xfs0FJ34cYl3kYlTc862S8u04BD4ClyYw==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -7027,6 +7033,8 @@ snapshots:
       react-dom: 18.3.1(react@18.3.1)
 
   '@floating-ui/utils@0.2.10': {}
+
+  '@fontsource-variable/noto-serif-sc@6.0.0': {}
 
   '@hexagon/base64@1.1.28': {}
 

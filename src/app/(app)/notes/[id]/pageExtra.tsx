@@ -1,5 +1,7 @@
 'use client'
 
+import '@fontsource-variable/noto-serif-sc'
+
 import type { Image } from '@mx-space/api-client'
 import clsx from 'clsx'
 import dayjs from 'dayjs'

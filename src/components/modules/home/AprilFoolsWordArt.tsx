@@ -137,10 +137,32 @@ export const useAprilFools = () => {
   const [active, setActive] = useState(false)
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const forced = params.get('april1') === '1'
-    const today = new Date()
-    setActive(forced || (today.getMonth() === 3 && today.getDate() === 1))
+    let timer: number
+    const refresh = () => {
+      window.clearTimeout(timer)
+      const now = new Date()
+      const forced =
+        new URLSearchParams(window.location.search).get('april1') === '1'
+      setActive(forced || (now.getMonth() === 3 && now.getDate() === 1))
+
+      const midnight = new Date(now)
+      midnight.setHours(24, 0, 0, 0)
+      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime())
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+
+    refresh()
+    window.addEventListener('pageshow', refresh)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pageshow', refresh)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [])
 
   return active
