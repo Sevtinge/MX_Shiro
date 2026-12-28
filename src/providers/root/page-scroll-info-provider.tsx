@@ -45,12 +45,13 @@ const ScrollDetector = () => {
             currentTop = Math.abs(Number.parseInt(bodyTop, 10))
           }
         }
-        setPageScrollDirection(
-          prevScrollY.current - currentTop > 0 ? 'up' : 'down',
-        )
+        if (!Number.isFinite(currentTop)) return
+        if (currentTop !== prevScrollY.current) {
+          setPageScrollDirection(currentTop < prevScrollY.current ? 'up' : 'down')
+        }
         prevScrollY.current = currentTop
 
-        setPageScrollLocation(prevScrollY.current)
+        setPageScrollLocation(currentTop)
       },
       16,
       {

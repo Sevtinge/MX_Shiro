@@ -8,6 +8,7 @@ import {
   m,
   useMotionTemplate,
   useMotionValue,
+  useReducedMotion,
 } from 'motion/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -31,32 +32,39 @@ import { NavPreviewProvider } from './NavPreview'
 
 export const HeaderContent = () => {
   return (
-    <LayoutGroup>
-      <AnimatedMenu>
-        <ForDesktop />
-      </AnimatedMenu>
-      <AccessibleMenu />
-    </LayoutGroup>
+    <>
+      <LayoutGroup id="header-navigation">
+        <AnimatedMenu>
+          <ForDesktop />
+        </AnimatedMenu>
+      </LayoutGroup>
+      <LayoutGroup id="floating-navigation">
+        <AccessibleMenu />
+      </LayoutGroup>
+    </>
   )
 }
 
 const AccessibleMenu: Component = () => {
   const hasMetaInfo = useHeaderHasMetaInfo()
 
-  const showShow = useDebounceValue(
+  const reduceMotion = useReducedMotion()
+  const hiddenY = reduceMotion ? '0rem' : '-0.375rem'
+  const show = useDebounceValue(
     useIsScrollUpAndPageIsOver(600) && hasMetaInfo,
     120,
   )
   return (
     <RootPortal>
       <AnimatePresence>
-        {showShow && (
+        {show && (
           <m.div
-            layout
-            initial={{ y: -20 }}
-            animate={{ y: 0 }}
-            exit={{ y: -20, opacity: 0 }}
-            className="pointer-events-none fixed inset-x-0 top-12 z-10 mr-[var(--removed-body-scroll-bar-size)] flex justify-center"
+            layoutRoot
+            initial={{ y: hiddenY, opacity: 0 }}
+            animate={{ y: '0rem', opacity: 1 }}
+            exit={{ y: hiddenY, opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+            className="pointer-events-none fixed inset-x-0 top-[var(--site-header-height)] z-10 mr-[var(--removed-body-scroll-bar-size)] mt-3 flex justify-center"
           >
             <ForDesktop />
           </m.div>
@@ -110,7 +118,7 @@ const ForDesktop: Component<{
     [headerMenuConfig],
   )
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // Measure the center cell, not the intrinsic-width AnimatedMenu wrapper.
     // The floating accessible menu uses its full-width portal wrapper instead.
     const availableArea =

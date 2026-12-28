@@ -5,6 +5,7 @@ import {
   m,
   useMotionTemplate,
   useMotionValue,
+  useReducedMotion,
 } from 'motion/react'
 import Link from 'next/link'
 import {
@@ -16,7 +17,7 @@ import {
   useState,
 } from 'react'
 
-import { ArticleHoverHighlight } from '~/components/modules/post/PostItemHoverOverlay'
+import { articleHighlightTint } from '~/components/modules/post/PostItemHoverOverlay'
 import { RootPortal } from '~/components/ui/portal'
 import { microReboundPreset } from '~/constants/spring'
 import { useResetHover } from '~/hooks/common/use-reset-hover'
@@ -436,31 +437,6 @@ export const EntryList = ({
   errorText: string
   onNavigate: () => void
 }) => {
-  const listRef = useRef<HTMLUListElement>(null)
-  const [maxHeight, setMaxHeight] = useState<number>()
-  const scrollable =
-    status !== 'loading' && status !== 'error' && items.length > 0
-
-  useLayoutEffect(() => {
-    if (!scrollable || items.length <= previewRowCount) {
-      setMaxHeight(undefined)
-      return
-    }
-    const list = listRef.current
-    if (!list) return
-    const measure = () => {
-      const row = list.querySelectorAll(':scope > li')[previewRowCount - 1] as
-        | HTMLElement
-        | undefined
-      const next = row ? row.offsetTop + row.offsetHeight : undefined
-      setMaxHeight((current) => (current === next ? current : next))
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    for (const child of list.children) observer.observe(child)
-    return () => observer.disconnect()
-  }, [items, listKey, scrollable])
-
   if (status === 'loading') return <EntrySlots />
   if (status === 'error') {
     return <p className="px-5 py-6 text-sm text-zinc-400">{errorText}</p>
@@ -470,33 +446,130 @@ export const EntryList = ({
   }
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <m.ul
-        layoutScroll
-        ref={listRef}
-        key={listKey}
-        className="relative isolate overflow-y-auto overflow-x-hidden overscroll-y-contain"
-        style={
-          items.length > previewRowCount
-            ? { maxHeight: maxHeight ?? '17.5rem' }
-            : undefined
-        }
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.16 }}
-      >
-        {items.map((item, index) => (
-          <li key={item.id} className="relative">
-            <EntryNode first={index === 0} last={index === items.length - 1} />
-            <PreviewEntryLink
-              item={item}
-              listKey={listKey}
-              onNavigate={onNavigate}
-            />
-          </li>
-        ))}
-      </m.ul>
+      <PreviewEntries key={listKey} items={items} onNavigate={onNavigate} />
     </AnimatePresence>
+  )
+}
+
+const highlightSpring = {
+  type: 'spring' as const,
+  stiffness: 680,
+  damping: 32,
+  mass: 0.35,
+}
+
+const PreviewEntries = ({
+  items,
+  onNavigate,
+}: {
+  items: PreviewEntry[]
+  onNavigate: () => void
+}) => {
+  const listRef = useRef<HTMLUListElement>(null)
+  const [maxHeight, setMaxHeight] = useState<number>()
+  const [activeRow, setActiveRow] = useState<HTMLLIElement | null>(null)
+  const [highlight, setHighlight] = useState<{
+    top: number
+    height: number
+  } | null>(null)
+  const reduceMotion = useReducedMotion()
+  const clearHighlight = useCallback(() => setActiveRow(null), [])
+  useResetHover(clearHighlight)
+
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const rows = list.querySelectorAll<HTMLLIElement>(
+      ':scope > li[data-preview-entry]',
+    )
+    const measure = () => {
+      const fifth = rows[previewRowCount - 1]
+      setMaxHeight(
+        rows.length > previewRowCount && fifth
+          ? fifth.offsetTop + fifth.offsetHeight
+          : undefined,
+      )
+      if (activeRow?.parentElement === list) {
+        const top = activeRow.offsetTop
+        const height = activeRow.offsetHeight
+        setHighlight((previous) =>
+          previous?.top === top && previous.height === height
+            ? previous
+            : { top, height },
+        )
+      } else {
+        setHighlight(null)
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    rows.forEach((row) => observer.observe(row))
+    return () => observer.disconnect()
+  }, [items, activeRow])
+
+  return (
+    <m.ul
+      layoutScroll
+      ref={listRef}
+      onMouseLeave={clearHighlight}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) clearHighlight()
+      }}
+      className="relative isolate overflow-y-auto overflow-x-hidden overscroll-y-contain"
+      style={
+        items.length > previewRowCount
+          ? { maxHeight: maxHeight ?? '17.5rem' }
+          : undefined
+      }
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
+    >
+      {items.map((item, index) => (
+        <li
+          key={item.id}
+          data-preview-entry={item.id}
+          className="relative"
+          onMouseEnter={(event) => setActiveRow(event.currentTarget)}
+          onFocus={(event) => setActiveRow(event.currentTarget)}
+        >
+          <EntryNode first={index === 0} last={index === items.length - 1} />
+          <PreviewEntryLink item={item} onNavigate={onNavigate} />
+        </li>
+      ))}
+      <AnimatePresence>
+        {highlight && (
+          <m.li
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 z-0"
+            initial={{ y: highlight.top, height: highlight.height, opacity: 0 }}
+            animate={{ y: highlight.top, height: highlight.height, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { default: highlightSpring, opacity: { duration: 0.12 } }
+            }
+          >
+            <m.div
+              key={activeRow?.dataset.previewEntry}
+              data-hover-highlight=""
+              className={clsxm(
+                'absolute inset-y-1.5 left-7 right-3 rounded-xl',
+                articleHighlightTint,
+              )}
+              animate={{ scale: reduceMotion ? 1 : [1, 1.035, 1] }}
+              transition={{
+                duration: 0.32,
+                times: [0, 0.4, 1],
+                ease: 'easeOut',
+              }}
+            />
+          </m.li>
+        )}
+      </AnimatePresence>
+    </m.ul>
   )
 }
 
@@ -518,57 +591,35 @@ const EntryNode = ({ first, last }: { first: boolean; last: boolean }) => (
   </>
 )
 
-const highlightTransition = {
-  layout: { type: 'spring' as const, stiffness: 680, damping: 32, mass: 0.35 },
-  opacity: { duration: 0.12 },
-  scale: { type: 'spring' as const, stiffness: 680, damping: 32, mass: 0.35 },
-}
-
 const PreviewEntryLink = ({
   item,
-  listKey,
   onNavigate,
 }: {
   item: PreviewEntry
-  listKey: string
   onNavigate: () => void
 }) => {
-  const [hover, setHover] = useState(false)
-  useResetHover(setHover)
   return (
-    <div className="relative min-w-0">
-      <ArticleHoverHighlight
-        layoutId={`preview-entry-hover-${listKey}`}
-        active={hover}
-        transition={highlightTransition}
-        className="inset-y-1.5 left-7 right-3 z-0 rounded-xl"
-      />
-      <Link
-        href={item.href}
-        role="menuitem"
-        title={item.title}
-        className="relative z-10 flex min-w-0 items-center gap-3 py-2 pl-8 pr-4 text-sm leading-5 text-zinc-700 dark:text-zinc-200"
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        onFocus={() => setHover(true)}
-        onBlur={() => setHover(false)}
-        onClick={onNavigate}
-      >
-        {item.created && (
-          <span className="w-12 shrink-0 text-center text-xs tabular-nums text-zinc-400">
-            {formatCategoryPreviewDate(item.created)}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 whitespace-normal break-words">
-          {item.title}
+    <Link
+      href={item.href}
+      role="menuitem"
+      title={item.title}
+      className="relative z-10 flex min-w-0 items-center gap-3 py-2 pl-8 pr-4 text-sm leading-5 text-zinc-700 dark:text-zinc-200"
+      onClick={onNavigate}
+    >
+      {item.created && (
+        <span className="w-12 shrink-0 text-center text-xs tabular-nums text-zinc-400">
+          {formatCategoryPreviewDate(item.created)}
         </span>
-        {item.meta && (
-          <span className="shrink-0 self-center text-xs tracking-wide text-zinc-400">
-            {item.meta}
-          </span>
-        )}
-      </Link>
-    </div>
+      )}
+      <span className="min-w-0 flex-1 whitespace-normal break-words">
+        {item.title}
+      </span>
+      {item.meta && (
+        <span className="shrink-0 self-center text-xs tracking-wide text-zinc-400">
+          {item.meta}
+        </span>
+      )}
+    </Link>
   )
 }
 const EntrySlots = () => (

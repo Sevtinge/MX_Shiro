@@ -80,6 +80,10 @@ export const HoverHighlight = ({
   )
 }
 
+// A preblended tint keeps overlapping layers the same color.
+export const articleHighlightTint =
+  'bg-[color-mix(in_srgb,oklch(var(--a))_10%,oklch(var(--b1)))] dark:bg-neutral-800'
+
 export const ArticleHoverHighlight = ({
   className,
   ...props
@@ -87,11 +91,7 @@ export const ArticleHoverHighlight = ({
   <HoverHighlight
     {...props}
     shrink={false}
-    className={clsx(
-      // An opaque, preblended tint keeps overlapping crossfade layers the same color.
-      'bg-[color-mix(in_srgb,oklch(var(--a))_10%,oklch(var(--b1)))] dark:bg-neutral-800',
-      className,
-    )}
+    className={clsx(articleHighlightTint, className)}
   />
 )
 
