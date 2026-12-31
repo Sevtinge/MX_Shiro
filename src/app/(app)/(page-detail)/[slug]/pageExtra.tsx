@@ -73,7 +73,7 @@ export const MarkdownImageRecordProviderInternal = (
 export const PageSubTitle = () => {
   const subtitle = useCurrentPageDataSelector((data) => data?.subtitle)
   return (
-    <p className="text-center text-lg text-gray-600/70 dark:text-neutral-400 lg:text-left">
+    <p className="text-left text-lg text-gray-600/70 dark:text-neutral-400">
       {subtitle}
     </p>
   )
@@ -83,7 +83,7 @@ export const PageTitle = () => {
   const id = useCurrentPageDataSelector((data) => data?.id)
   return (
     <>
-      <h1 className="text-balance text-center lg:text-left">{title}</h1>
+      <h1 className="text-balance text-left">{title}</h1>
       <GoToAdminEditingButton
         id={id!}
         type="pages"

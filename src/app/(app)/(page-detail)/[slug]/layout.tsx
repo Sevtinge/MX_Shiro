@@ -92,7 +92,7 @@ export default definePrerenderPage<PageParams>()({
         <MingcuteIconStyles text={data.text} />
         <CurrentPageDataProvider data={pageData} />
         <ArticleRoomPresence id={data.id} />
-        <div className="relative flex min-h-[120px] w-full">
+        <div data-page={data.slug} className="relative flex min-h-[120px] w-full">
           <PageLoading>
             <div className="relative w-full min-w-0">
               <HeaderMetaInfoSetting />

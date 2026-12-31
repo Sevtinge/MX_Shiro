@@ -1,10 +1,9 @@
 'use client'
 
-import { m, useMotionTemplate, useMotionValue } from 'motion/react'
-import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import styles from './about-card.module.css'
+import { CommitHeatmap } from './CommitHeatmap'
 import { iconClass, iconForSection } from './icons'
 import type {
   AboutCardData,
@@ -12,6 +11,7 @@ import type {
   AboutLink,
   AboutSection,
 } from './types'
+import { useCardLighting } from './useCardLighting'
 
 const external = (href?: string) => Boolean(href && /^https?:/i.test(href))
 
@@ -25,8 +25,10 @@ function IdentityCard({
   identity: NonNullable<AboutCardData['identity']>
 }) {
   const initial = identity.name.trim().slice(0, 1) || '?'
+  const account = identity.handle?.trim().replace(/^@/, '').toLowerCase()
   return (
-    <article className={styles.identity}>
+    <article className={`${styles.card} ${styles.identity}`}>
+      {account && <CommitHeatmap account={account} />}
       <div className={styles.avatar}>
         {identity.avatar ? (
           <img src={identity.avatar} alt={`${identity.name}的头像`} />
@@ -34,10 +36,10 @@ function IdentityCard({
           <span className={styles.fallback}>{initial}</span>
         )}
       </div>
-      <div>
+      <div className={styles.identityCopy}>
         {identity.handle ? (
           <p className={styles.handle}>
-            <i />
+            <span aria-hidden="true">{'//'}</span>
             {identity.handle}
           </p>
         ) : null}
@@ -58,86 +60,100 @@ function IdentityCard({
   )
 }
 
-const trackLinkOrigin = (event: MouseEvent<HTMLAnchorElement>) => {
-  const rect = event.currentTarget.getBoundingClientRect()
-  const x = ((event.clientX - rect.left) / rect.width) * 100
-  const y = ((event.clientY - rect.top) / rect.height) * 100
-  event.currentTarget.style.setProperty('--origin-x', `${x}%`)
-  event.currentTarget.style.setProperty('--origin-y', `${y}%`)
+const languageLogos = new Set([
+  'bash',
+  'c',
+  'cpp',
+  'csharp',
+  'go',
+  'java',
+  'javascript',
+  'kotlin',
+  'python',
+  'rust',
+  'sh',
+  'smali',
+  'swift',
+  'typescript',
+])
+
+function LanguageIcon({ label }: { label: string }) {
+  const language = label.trim().toLowerCase()
+  const logo = language.replace('++', 'pp').replace('#', 'sharp')
+  return (
+    <svg width="1em" height="1em" aria-hidden focusable="false">
+      <use
+        href={`/about-card/languages.svg#${languageLogos.has(logo) ? logo : 'code'}`}
+      />
+    </svg>
+  )
 }
 
-function LinkItem({ item }: { item: AboutLink }) {
-  const body = (
-    <>
+function DeviceIcon({ item }: { item: AboutDevice }) {
+  if (/^(?:ios|ipados)$/i.test(item.label)) {
+    return <Glyph name={iconClass('apple')} />
+  }
+  if (/^epic(?: games(?: store)?)?$/i.test(item.label)) {
+    return (
+      <svg width="1.1em" height="1.1em" aria-hidden focusable="false">
+        <use href="/about-card/epic-games.svg#mark" />
+      </svg>
+    )
+  }
+  return <Glyph name={iconClass(item.icon, 'device')} />
+}
+
+function ItemRow({
+  item,
+  icon,
+  className,
+}: {
+  item: AboutLink
+  icon?: ReactNode
+  className: string
+}) {
+  return (
+    <div className={className}>
+      {icon && (
+        <span className={styles.deviceIcon} aria-hidden>
+          {icon}
+        </span>
+      )}
       <span className={styles.copy}>
-        <strong>{item.label}</strong>
-        {item.detail ? <small>{item.detail}</small> : null}
+        <strong title={item.label}>{item.label}</strong>
+        {item.detail ? <small title={item.detail}>{item.detail}</small> : null}
       </span>
-      {item.href ? (
-        <span className={styles.arrow}>
+      {item.href && (
+        <a
+          className={styles.arrow}
+          href={item.href}
+          aria-label={
+            item.detail ? `${item.label} · ${item.detail}` : item.label
+          }
+          {...(external(item.href)
+            ? { target: '_blank', rel: 'noreferrer noopener' }
+            : {})}
+        >
           <Glyph name={iconClass('arrow')} />
-        </span>
-      ) : null}
-    </>
-  )
-  if (!item.href) return <div className={styles.item}>{body}</div>
-  return (
-    <a
-      className={styles.item}
-      href={item.href}
-      onMouseEnter={trackLinkOrigin}
-      onMouseMove={trackLinkOrigin}
-      {...(external(item.href)
-        ? { target: '_blank', rel: 'noreferrer noopener' }
-        : {})}
-    >
-      {body}
-    </a>
-  )
-}
-
-function DeviceItem({ item }: { item: AboutDevice }) {
-  const body = (
-    <>
-      <span className={styles.deviceIcon}>
-        <Glyph name={iconClass(item.icon, 'device')} />
-      </span>
-      <span className={styles.deviceCopy}>
-        <strong>{item.label}</strong>
-        {item.detail ? <small>{item.detail}</small> : null}
-      </span>
-      {item.href ? (
-        <span className={styles.arrow}>
-          <Glyph name={iconClass('arrow')} />
-        </span>
-      ) : null}
-    </>
-  )
-  if (!item.href) return <div className={styles.device}>{body}</div>
-  return (
-    <a
-      className={styles.device}
-      href={item.href}
-      onMouseEnter={trackLinkOrigin}
-      onMouseMove={trackLinkOrigin}
-      {...(external(item.href)
-        ? { target: '_blank', rel: 'noreferrer noopener' }
-        : {})}
-    >
-      {body}
-    </a>
+        </a>
+      )}
+    </div>
   )
 }
 
 function SectionCard({ section }: { section: AboutSection }) {
   const icon = iconForSection(section.title, section.icon, section.layout)
+  const isGameList = /^(游戏|games?)$/i.test(section.title)
+  const isLanguageList = /^(编程语言|programming languages?)$/i.test(
+    section.title,
+  )
   const columnStyle = {
-    '--about-columns': section.columns,
-    '--about-stack-columns': section.stackColumns,
+    '--about-columns': isGameList ? 1 : section.columns,
+    '--about-stack-columns': isGameList ? 1 : section.stackColumns,
   } as CSSProperties
   return (
-    <SpotlightCard
-      className={styles.section}
+    <article
+      className={`${styles.card} ${styles.section}`}
       style={{ gridColumn: `span ${section.span}` }}
     >
       <div className={styles.heading}>
@@ -150,11 +166,16 @@ function SectionCard({ section }: { section: AboutSection }) {
         </div>
       </div>
       {section.layout === 'links' ? (
-        <div className={styles.list} style={columnStyle}>
+        <div
+          className={`${styles.list} ${isGameList ? styles.games : ''}`}
+          style={columnStyle}
+        >
           {section.links.map((item) => (
-            <LinkItem
+            <ItemRow
+              className={styles.item}
               key={`${item.label}-${item.detail || ''}-${item.href || ''}`}
               item={item}
+              icon={isLanguageList && <LanguageIcon label={item.label} />}
             />
           ))}
         </div>
@@ -162,7 +183,18 @@ function SectionCard({ section }: { section: AboutSection }) {
       {section.layout === 'devices' ? (
         <div className={styles.devices} style={columnStyle}>
           {section.devices.map((item) => (
-            <DeviceItem key={`${item.icon || ''}-${item.label}`} item={item} />
+            <ItemRow
+              className={styles.device}
+              icon={
+                isLanguageList ? (
+                  <LanguageIcon label={item.label} />
+                ) : (
+                  <DeviceIcon item={item} />
+                )
+              }
+              key={`${item.label}-${item.detail || ''}-${item.href || ''}`}
+              item={item}
+            />
           ))}
         </div>
       ) : null}
@@ -199,117 +231,36 @@ function SectionCard({ section }: { section: AboutSection }) {
         </div>
       ) : null}
       {section.layout === 'goals' ? (
-        <ul className={styles.goals} style={columnStyle}>
+        <ul
+          className={`${styles.goals} ${isLanguageList ? styles.languages : ''}`}
+          style={columnStyle}
+        >
           {section.goals.map((goal) => (
             <li key={goal} className={styles.goal}>
+              {isLanguageList && (
+                <span className={styles.deviceIcon} aria-hidden>
+                  <LanguageIcon label={goal} />
+                </span>
+              )}
               {goal}
             </li>
           ))}
         </ul>
       ) : null}
-    </SpotlightCard>
-  )
-}
-
-const CardSpotlightContext = createContext<{
-  x: ReturnType<typeof useMotionValue<number>>
-  y: ReturnType<typeof useMotionValue<number>>
-  visible: ReturnType<typeof useMotionValue<number>>
-} | null>(null)
-
-function CardSpotlightGroup({
-  className,
-  children,
-}: {
-  className?: string
-  children: ReactNode
-}) {
-  const x = useMotionValue(-1000)
-  const y = useMotionValue(-1000)
-  const visible = useMotionValue(0)
-
-  return (
-    <CardSpotlightContext.Provider
-      value={useMemo(() => ({ x, y, visible }), [x, y, visible])}
-    >
-      <div
-        className={className}
-        onMouseMove={(event) => {
-          x.set(event.clientX)
-          y.set(event.clientY)
-          visible.set(1)
-        }}
-        onMouseLeave={() => visible.set(0)}
-      >
-        {children}
-      </div>
-    </CardSpotlightContext.Provider>
-  )
-}
-
-function SpotlightCard({
-  className,
-  style,
-  children,
-}: {
-  className?: string
-  style?: CSSProperties
-  children: ReactNode
-}) {
-  const spot = useContext(CardSpotlightContext)
-  const ref = useRef<HTMLElement>(null)
-  const localX = useMotionValue(0)
-  const localY = useMotionValue(0)
-  const background = useMotionTemplate`radial-gradient(560px circle at ${localX}px ${localY}px, var(--spotlight-color) 0%, transparent 68%)`
-
-  useEffect(() => {
-    if (!spot) return
-    const update = () => {
-      const element = ref.current
-      if (!element) return
-      const rect = element.getBoundingClientRect()
-      localX.set(spot.x.get() - rect.left)
-      localY.set(spot.y.get() - rect.top)
-    }
-    const stopX = spot.x.on('change', update)
-    const stopY = spot.y.on('change', update)
-    return () => {
-      stopX()
-      stopY()
-    }
-  }, [localX, localY, spot])
-
-  return (
-    <article
-      ref={ref}
-      className={`${styles.card} ${styles.spotlight} ${className || ''}`}
-      style={style}
-    >
-      <m.div
-        aria-hidden
-        className={styles.spotlightGlow}
-        style={{ background, opacity: spot?.visible ?? 0 }}
-      />
-      <div className={styles.cardBody}>{children}</div>
     </article>
   )
 }
 
 export function AboutCard({ data }: { data: AboutCardData }) {
+  const lightingRef = useCardLighting()
   return (
     <div className={`not-prose ${styles.root}`}>
-      {data.identity ? (
-        <div className={styles.overview}>
-          <IdentityCard identity={data.identity} />
-        </div>
-      ) : null}
-      {data.sections.length > 0 ? (
-        <CardSpotlightGroup className={styles.bento}>
-          {data.sections.map((section) => (
-            <SectionCard key={section.title} section={section} />
-          ))}
-        </CardSpotlightGroup>
-      ) : null}
+      <div ref={lightingRef} className={styles.bento}>
+        {data.identity && <IdentityCard identity={data.identity} />}
+        {data.sections.map((section) => (
+          <SectionCard key={section.title} section={section} />
+        ))}
+      </div>
     </div>
   )
 }

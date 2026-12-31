@@ -10,7 +10,7 @@ import {
   PageMarkdown,
 } from './pageExtra'
 
-const PageDetail = () => {
+const PageDetail = ({ params }: { params: { slug: string } }) => {
   return (
     <WrappedElementProvider eoaDetect>
       <ReadIndicatorForMobile />
@@ -21,7 +21,7 @@ const PageDetail = () => {
       </MarkdownImageRecordProviderInternal>
 
       <LayoutRightSidePortal>
-        <ArticleRightAside>
+        <ArticleRightAside showReadIndicator={params.slug !== 'about-me'}>
           <PageActionAside />
         </ArticleRightAside>
       </LayoutRightSidePortal>

@@ -8,6 +8,7 @@ import { FloatPopover } from '~/components/ui/float-popover'
 import { NumberSmoothTransition } from '~/components/ui/number-transition/NumberSmoothTransition'
 import { TrackerAction } from '~/constants/tracker'
 import { usePageIsActive } from '~/hooks/common/use-is-active'
+import { useIsClient } from '~/hooks/common/use-is-client'
 
 import { RoomsInfo } from './RoomsInfo'
 
@@ -60,6 +61,7 @@ function ConnectionStatus({ isConnected }: { isConnected: boolean }) {
 
 export const GatewayInfo = () => {
   const isActive = usePageIsActive()
+  const isClient = useIsClient()
   const count = useOnlineCount()
 
   if (!isActive) return null
@@ -79,7 +81,10 @@ export const GatewayInfo = () => {
       triggerElement={
         <span className="inline-flex items-center gap-2">
           <span>
-            当前有 <NumberSmoothTransition>{count}</NumberSmoothTransition>{' '}
+            当前有{' '}
+            <NumberSmoothTransition>
+              {isClient ? count : 0}
+            </NumberSmoothTransition>{' '}
             个小伙伴在线
           </span>
           <i className="i-mingcute-question-line cursor-help" />
