@@ -132,8 +132,11 @@
   justify-content: center;
   width: 100%;
   /* Fit whole week columns so the leading inset matches the trailing inset. */
-  width: calc(round(down, 100% - var(--tile-gap), var(--column-pitch)) + var(--tile-gap));
-  max-width: calc(20 * var(--column-pitch) + var(--tile-gap));
+  --viewport-width: calc(
+    round(down, 100cqw - var(--tile-gap), var(--column-pitch)) + var(--tile-gap)
+  );
+  width: var(--viewport-width);
+  max-width: calc(var(--weeks) * var(--column-pitch) + var(--tile-gap));
   height: 100%;
   padding: var(--tile-gap);
   overflow: hidden;
@@ -141,6 +144,13 @@
   mask-image:
     linear-gradient(to right, transparent, rgb(0 0 0 / 10%) 25%, rgb(0 0 0 / 40%) 50%, rgb(0 0 0 / 85%) 75%, black),
     linear-gradient(to bottom, transparent, rgb(0 0 0 / 9%) 7%, rgb(0 0 0 / 16%) 21%, rgb(0 0 0 / 31%) 36%, rgb(0 0 0 / 55%) 50%, rgb(0 0 0 / 74%) 64%, rgb(0 0 0 / 66%) 79%, rgb(0 0 0 / 45%) 93%, rgb(0 0 0 / 30%));
+  /* Keep the original 20-column fade anchored to the right on wide cards. */
+  mask-size: min(
+    var(--viewport-width),
+    20 * var(--column-pitch) + var(--tile-gap)
+  ) 100%;
+  mask-position: right;
+  mask-repeat: no-repeat;
   mask-composite: intersect;
 }
 
@@ -155,6 +165,52 @@
   --day-fill: var(--empty-day);
   background: var(--day-fill);
   border-radius: 16%;
+  transition: background-color 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heatmapCells span[data-count='...'] {
+    /* Week zero is on the right. Align the gradient across the tile gaps. */
+    --angle: atan(var(--slope));
+    --pitch: calc(var(--column-pitch) * cos(var(--angle)));
+    --offset: calc(var(--sweep, -30) + var(--week) + 0.5 - var(--row) * var(--slope));
+    --shine-x: calc(50% + var(--offset) * var(--pitch));
+    --spread: calc(var(--radius) * var(--pitch));
+    --shine: color-mix(in srgb, var(--card-accent) 30%, transparent);
+    background-image: linear-gradient(
+      calc(90deg + var(--angle)),
+      transparent calc(var(--shine-x) - var(--spread)),
+      color-mix(in srgb, var(--shine) 15%, transparent) calc(var(--shine-x) - 0.75 * var(--spread)),
+      color-mix(in srgb, var(--shine) 85%, transparent) calc(var(--shine-x) - 0.25 * var(--spread)),
+      var(--shine) var(--shine-x),
+      color-mix(in srgb, var(--shine) 85%, transparent) calc(var(--shine-x) + 0.25 * var(--spread)),
+      color-mix(in srgb, var(--shine) 15%, transparent) calc(var(--shine-x) + 0.75 * var(--spread)),
+      transparent calc(var(--shine-x) + var(--spread))
+    );
+  }
+
+  :global(html[data-theme='dark']) .heatmapCells span[data-count='...'],
+  :global(html.dark) .heatmapCells span[data-count='...'] {
+    --shine: color-mix(in srgb, var(--card-accent) 16%, transparent);
+    background-image: linear-gradient(
+      calc(90deg + var(--angle)),
+      transparent calc(var(--shine-x) - var(--spread)),
+      color-mix(in srgb, var(--shine) 5%, transparent) calc(var(--shine-x) - 0.85 * var(--spread)),
+      color-mix(in srgb, var(--shine) 34%, transparent) calc(var(--shine-x) - 0.6 * var(--spread)),
+      color-mix(in srgb, var(--shine) 76%, transparent) calc(var(--shine-x) - 0.32 * var(--spread)),
+      color-mix(in srgb, var(--shine) 96%, transparent) calc(var(--shine-x) - 0.12 * var(--spread)),
+      var(--shine) var(--shine-x),
+      color-mix(in srgb, var(--shine) 96%, transparent) calc(var(--shine-x) + 0.12 * var(--spread)),
+      color-mix(in srgb, var(--shine) 76%, transparent) calc(var(--shine-x) + 0.32 * var(--spread)),
+      color-mix(in srgb, var(--shine) 34%, transparent) calc(var(--shine-x) + 0.6 * var(--spread)),
+      color-mix(in srgb, var(--shine) 5%, transparent) calc(var(--shine-x) + 0.85 * var(--spread)),
+      transparent calc(var(--shine-x) + var(--spread))
+    );
+  }
+}
+
+.heatmapCells i {
+  display: none;
 }
 
 @media (any-hover: hover) and (any-pointer: fine) {
@@ -172,8 +228,8 @@
     pointer-events: auto;
   }
 
-  .heatmapCells [data-count]::before {
-    content: attr(data-count);
+  .heatmapCells [data-count]::before,
+  .heatmapCells [data-count] > i {
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -183,6 +239,7 @@
     color: contrast-color(var(--day-fill));
     font-size: clamp(10px, 4.5cqh, 14px);
     font-weight: 600;
+    font-style: normal;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     opacity: 0;
@@ -190,7 +247,12 @@
     transition: opacity 160ms ease-out;
   }
 
-  .heatmapCells [data-count]:hover::before {
+  .heatmapCells [data-count]::before {
+    content: '...';
+  }
+
+  .heatmapCells [data-count='...']:hover::before,
+  .heatmapCells [data-count]:not([data-count='...']):hover > i {
     opacity: 1;
   }
 }
@@ -817,6 +879,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .heatmapCells span,
+  .heatmapCells [data-count] > i,
   .heatmapCells [data-count]::before,
   .arrow,
   .arrow i {

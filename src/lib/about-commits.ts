@@ -1,1 +1,1 @@
-export const COMMIT_WINDOW_DAYS = 20 * 7
+export const COMMIT_WINDOW_DAYS = 15 * 7
