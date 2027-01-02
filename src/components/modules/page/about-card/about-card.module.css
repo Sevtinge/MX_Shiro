@@ -691,18 +691,10 @@
     box-shadow 180ms ease-out;
 }
 
-.arrow i {
-  transition: transform 180ms ease-out;
-}
-
 .arrow:is(:hover, :focus-visible, :active) {
   background-color: var(--card-accent-soft);
   border-color: var(--card-accent);
   box-shadow: 0 0 0 3px var(--card-accent-soft);
-}
-
-.arrow:is(:hover, :focus-visible) i {
-  transform: translate(1px, -1px);
 }
 
 .arrow:focus-visible {
@@ -882,13 +874,8 @@
   .heatmapCells span,
   .heatmapCells [data-count] > i,
   .heatmapCells [data-count]::before,
-  .arrow,
-  .arrow i {
+  .arrow {
     transition: none;
-  }
-
-  .arrow:is(:hover, :focus-visible) i {
-    transform: none;
   }
 }
 
